@@ -1,0 +1,4 @@
+build/
+logs/*.csv
+__pycache__/
+.venv/

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone flight replay</title>
+<meta name="claude:search" content="An animated replay of eleven simulated test flights of a survey quadcopter drone. Pick a flight and watch the drone move on a top-down map, with its height, tilt, flight mode, battery and radio link shown beside it. Works like a flight log player or ground station playback, with play, pause, speed and a time slider.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--soft:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6eb,#252a33);--panel:light-dark(#f3f5f8,#161a21);--red:light-dark(#c1121f,#ff5a5f);--blue:light-dark(#0b4f8a,#6fb3f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{padding-top:24px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;font-weight:600;margin:0 0 6px}
+header p{margin:0;color:var(--soft);max-width:70ch}
+#tabs{display:flex;gap:8px;overflow-x:auto;padding-block:16px;max-width:1240px;margin:0 auto;scrollbar-width:thin}
+#tabs button{flex:none}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:1240px;margin:0 auto;padding-bottom:32px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 330px}}
+#stage{display:flex;flex-direction:column;gap:12px}
+#map{width:100%;height:clamp(320px,62vh,660px);display:block;border-radius:10px;background:var(--panel)}
+#about{margin:0;color:var(--soft);font-size:15px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#play{min-width:92px;background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+#seek{flex:1 1 200px;accent-color:var(--red);height:44px}
+#clock{font-variant-numeric:tabular-nums;color:var(--soft);font-size:15px;min-width:110px;text-align:right}
+.speeds{display:flex;gap:4px}
+aside{display:flex;flex-direction:column;gap:14px}
+#mode{font-size:28px;line-height:1.1;font-weight:600;margin:0}
+#modeSub{margin:2px 0 0;color:var(--soft);font-size:14px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+dl div{background:var(--panel);border-radius:8px;padding:8px 12px}
+dt{font-size:13px;color:var(--soft)}
+dd{margin:0;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#link.lost{color:var(--red)}
+.gauges{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}
+#att{width:120px;height:120px;display:block}
+#attText{font-size:14px;color:var(--soft);margin:0}
+#alt{width:100%;height:120px;display:block;background:var(--panel);border-radius:8px}
+h2{font-size:15px;margin:0 0 6px;font-weight:600}
+#reqs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#reqs li{font-size:14px;border-left:3px solid var(--blue);padding-left:10px}
+#reqs b{color:var(--blue)}
+#reqs .FAIL{border-color:var(--red)}#reqs .FAIL b{color:var(--red)}
+.note{font-size:13px;color:var(--soft);margin:0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Drone flight replay</h1>
+  <p>The 11 simulated test flights, played back from their logs. Pick a flight, then press play.</p>
+</header>
+<nav id="tabs" class="band" aria-label="Flights"></nav>
+<main class="band">
+  <section id="stage">
+    <canvas id="map" aria-label="Top-down map of the flight"></canvas>
+    <div class="controls">
+      <button id="play">Pause</button>
+      <button id="restart">Restart</button>
+      <div class="speeds" id="speeds"></div>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Time in the flight">
+      <span id="clock">0:00 / 0:00</span>
+    </div>
+    <p id="about"></p>
+  </section>
+  <aside>
+    <div>
+      <p id="mode">Loading</p>
+      <p id="modeSub"></p>
+    </div>
+    <dl>
+      <div><dt>Height</dt><dd id="height">–</dd></div>
+      <div><dt>Ground speed</dt><dd id="speed">–</dd></div>
+      <div><dt>Battery</dt><dd id="battery">–</dd></div>
+      <div><dt>Radio link</dt><dd id="link">–</dd></div>
+      <div><dt>Wind</dt><dd id="wind">–</dd></div>
+      <div><dt>Distance from home</dt><dd id="home">–</dd></div>
+    </dl>
+    <div class="gauges">
+      <canvas id="att" aria-label="Tilt indicator"></canvas>
+      <p id="attText">The tilt indicator works like the one in a plane. The horizon tips when the drone rolls, and moves up or down when it pitches.</p>
+    </div>
+    <div>
+      <h2>Height over the whole flight</h2>
+      <canvas id="alt" aria-label="Height over time"></canvas>
+    </div>
+    <div>
+      <h2>What this flight tests</h2>
+      <ul id="reqs"></ul>
+    </div>
+    <p class="note">Everything here is simulated. No real aircraft flew.</p>
+  </aside>
+</main>
+<script src="flights.js"></script>
+<script>
+{
+const D = window.FLIGHTS;
+const $ = id => document.getElementById(id);
+const REQS = {FT01: [], FT02: ['R1'], FT03: ['R2a', 'R2b'], FT04: ['R4'], FT05: ['R3'], FT06: ['R5'], FT07: ['R6a', 'R6b']};
+const START_SPEED = {FT01: 4, FT02: 4, FT03: 1, FT04: 16, FT05: 4, FT06: 64, FT07: 4};
+const MIN_SPAN = {FT01: 1.4, FT02: 1.4, FT03: 1.4, FT06: 1.4};
+const MODES = {
+  TAKEOFF: ['Taking off', 'Climbing straight up from the home pad.'],
+  SETTLE: ['Settling', 'Holding still so the next part starts calm.'],
+  HOVER: ['Hovering', 'Trying to stay on one spot while the wind pushes it.'],
+  STEP_ROLL: ['Roll step', 'Told to tilt sideways by 15 degrees at once.'],
+  STEP_PITCH: ['Pitch step', 'Told to tilt forwards or backwards by 15 degrees at once.'],
+  TURN: ['Turning round', 'Stopping at the end of a leg before flying back.'],
+  TRANSIT: ['Moving to the next line', 'Flying slowly to where the next survey line starts.'],
+  SURVEY: ['On a survey line', 'Flying a straight line at 10 m/s with the wind from the side.'],
+  MISSION: ['Flying the mission', 'Following its planned route.'],
+  RTH_CLIMB: ['Return home: climbing', 'The radio link is lost, so it climbs to a safe height first.'],
+  RTH_CRUISE: ['Return home: flying back', 'Flying straight back to the home pad.'],
+  RTH_DESCENT: ['Return home: descending', 'Coming down over the home pad.'],
+  RTH_LAND: ['Return home: landing', 'Touching down slowly.'],
+  LANDED: ['Landed', 'On the ground. Motors stopped.'],
+};
+const modeText = m => MODES[m] || (m.startsWith('LEG_') ? [`Leg at ${m.slice(4)} m/s`, 'Flying a straight leg at a set speed. Height should not change.'] : [m, '']);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let F, now = 0, speed = 4, playing = !reduce, last = 0, cache = {};
+
+function colours() {
+  const root = document.documentElement, t = root.dataset.theme;
+  const dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
+  return dark
+    ? {bg: '#161a21', ink: '#e8ebf0', soft: '#9aa3b2', line: '#2a303b', red: '#ff5a5f', blue: '#6fb3f0', plan: '#5b6270', pad: '#252a33', sky: '#2d5f8f', ground: '#6b4a32'}
+    : {bg: '#f3f5f8', ink: '#10131a', soft: '#5b6270', line: '#dde1e7', red: '#c1121f', blue: '#0b4f8a', plan: '#a3aab5', pad: '#e3e6eb', sky: '#7fb2e0', ground: '#a0714d'};
+}
+
+function prepare(f) {
+  if (f.ready) return f;
+  const n = f.t.length;
+  f.spd = f.t.map((t, k) => {
+    const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1), dt = f.t[b] - f.t[a];
+    return dt > 0 ? Math.hypot(f.x[b] - f.x[a], f.y[b] - f.y[a]) / dt : 0;
+  });
+  f.lost = f.link.indexOf(0);
+  f.rth = f.mode.findIndex(m => f.modes[m].startsWith('RTH'));
+  f.key = f.id.slice(0, 4);
+  f.ready = true;
+  return f;
+}
+
+function index(t) {
+  const a = F.t;
+  let lo = 0, hi = a.length - 1;
+  if (t >= a[hi]) return [hi, 0];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= t) lo = m; else hi = m; }
+  return [lo, (t - a[lo]) / (a[hi] - a[lo] || 1)];
+}
+function at(key, k, f) { const a = F[key]; return k + 1 < a.length ? a[k] + (a[k + 1] - a[k]) * f : a[k]; }
+
+function fitCanvas(c) {
+  const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+  return [g, w, h];
+}
+
+function niceStep(span) {
+  const p = 10 ** Math.floor(Math.log10(span / 5)), m = span / 5 / p;
+  return p * (m < 1.5 ? 1 : m < 3.5 ? 2 : 5);
+}
+
+function drawMap(k, fr) {
+  const C = colours(), [g, w, h] = fitCanvas($('map'));
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  if (!cache.bounds || cache.id !== F.id) {
+    const xs = [...F.x, ...F.sx, 0], ys = [...F.y, ...F.sy, 0];
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const min = MIN_SPAN[F.key] || 20;
+    if (x1 - x0 < min) { const c = (x0 + x1) / 2; x0 = c - min / 2; x1 = c + min / 2; }
+    if (y1 - y0 < min) { const c = (y0 + y1) / 2; y0 = c - min / 2; y1 = c + min / 2; }
+    cache = {id: F.id, bounds: [x0, x1, y0, y1]};
+  }
+  const [x0, x1, y0, y1] = cache.bounds, pad = 44;
+  const s = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0));
+  const ox = w / 2 - s * (x0 + x1) / 2, oy = h / 2 + s * (y0 + y1) / 2;
+  const X = x => ox + s * x, Y = y => oy - s * y;
+
+  const step = niceStep(Math.max((w) / s, (h) / s));
+  g.strokeStyle = C.line; g.lineWidth = 1; g.fillStyle = C.soft; g.font = '12px Literata, Georgia, serif';
+  for (let v = Math.ceil(-ox / s / step) * step; X(v) < w; v += step) { g.beginPath(); g.moveTo(X(v), 0); g.lineTo(X(v), h); g.stroke(); g.fillText(`${+v.toFixed(2)} m`, X(v) + 4, h - 8); }
+  for (let v = Math.ceil((oy - h) / s / step) * step; Y(v) > 0; v += step) { g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.fillText(`${+v.toFixed(2)} m`, 6, Y(v) - 4); }
+
+  const hp = Math.max(12, Math.min(26, s * 0.6));
+  g.fillStyle = C.pad; g.strokeStyle = C.soft; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(X(0), Y(0), hp, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = C.soft; g.font = `600 ${Math.round(hp)}px Literata, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('H', X(0), Y(0) + 1); g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+
+  if (F.key === 'FT01' || F.key === 'FT02') {
+    g.setLineDash([6, 5]); g.strokeStyle = C.red; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(X(0), Y(0), 0.5 * s, 0, 7); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.red; g.font = '13px Literata, Georgia, serif'; g.fillText('0.5 m limit', X(0.36), Y(0.4));
+  }
+
+  g.strokeStyle = C.plan; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath();
+  F.sx.forEach((v, i) => i ? g.lineTo(X(v), Y(F.sy[i])) : g.moveTo(X(v), Y(F.sy[i]))); g.stroke(); g.setLineDash([]);
+
+  g.strokeStyle = C.blue; g.lineWidth = 2.2; g.lineJoin = 'round'; g.beginPath();
+  for (let i = 0; i <= k; i++) i ? g.lineTo(X(F.x[i]), Y(F.y[i])) : g.moveTo(X(F.x[i]), Y(F.y[i]));
+  g.lineTo(X(at('x', k, fr)), Y(at('y', k, fr))); g.stroke();
+
+  const labels = [];
+  const mark = (i, text) => {
+    if (i < 0 || i > k) return;
+    const px = X(F.x[i]), py = Y(F.y[i]);
+    g.strokeStyle = C.red; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(px - 6, py - 6); g.lineTo(px + 6, py + 6); g.moveTo(px + 6, py - 6); g.lineTo(px - 6, py + 6); g.stroke();
+    g.fillStyle = C.red; g.font = '600 13px Literata, Georgia, serif';
+    const tw = g.measureText(text).width, lh = 16;
+    let tx = px + 10 + tw > w - 6 ? px - 10 - tw : px + 10;
+    tx = Math.max(6, tx);
+    let ty = py - 8 < 18 ? py + 20 : py - 8;
+    while (labels.some(b => tx < b.x + b.w && tx + tw > b.x && Math.abs(ty - b.y) < lh)) ty += lh;
+    ty = Math.min(ty, h - 6);
+    labels.push({x: tx, y: ty, w: tw});
+    g.fillText(text, tx, ty);
+  };
+  mark(F.lost, 'Link lost');
+  if (F.rth > 0 && F.rth - F.lost > 2) mark(F.rth, 'Return starts');
+
+  const px = X(at('x', k, fr)), py = Y(at('y', k, fr)), z = at('z', k, fr);
+  const off = Math.min(z, 60) * 0.35;
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(px + off, py + off, 20, 20, 0, 0, 7); g.fill();
+  const roll = at('roll', k, fr), pitch = at('pitch', k, fr);
+  const lean = 0.6, R = 9, A = 15;
+  const sx = 1 - Math.min(Math.abs(pitch), 40) / 40 * 0.25, sy = 1 - Math.min(Math.abs(roll), 40) / 40 * 0.25;
+  g.save(); g.translate(px, py); g.scale(sx, sy);
+  const spin = F.modes[F.mode[k]] === 'LANDED' || reduce ? 0 : performance.now() / 30;
+  g.strokeStyle = C.ink; g.lineWidth = 3.5; g.lineCap = 'round';
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(dx * A, dy * A); g.stroke();
+  }
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    g.fillStyle = C.bg; g.strokeStyle = C.ink; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(dx * A, dy * A, R, 0, 7); g.fill(); g.stroke();
+    const a = spin * dx * dy;
+    g.strokeStyle = C.soft; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(dx * A + Math.cos(a) * R * 0.85, dy * A + Math.sin(a) * R * 0.85); g.lineTo(dx * A - Math.cos(a) * R * 0.85, dy * A - Math.sin(a) * R * 0.85); g.stroke();
+  }
+  g.fillStyle = C.red; g.beginPath(); g.roundRect(-7, -9, 14, 18, 4); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -5, 2, 0, 7); g.fill();
+  g.restore();
+  const ax = pitch * lean, ay = roll * lean;
+  if (Math.hypot(ax, ay) > 3) {
+    g.strokeStyle = C.red; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + ax * 1.6, py + ay * 1.6); g.stroke();
+  }
+
+  const wv = at('wind', k, fr);
+  g.fillStyle = C.ink; g.font = '600 13px Literata, Georgia, serif';
+  g.fillText(`Wind ${wv.toFixed(1)} m/s`, w - 130, 24);
+  g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath();
+  const wl = Math.min(60, 8 + Math.abs(wv) * 4);
+  g.moveTo(w - 130, 40); g.lineTo(w - 130 + wl, 40); g.lineTo(w - 136 + wl, 35); g.moveTo(w - 130 + wl, 40); g.lineTo(w - 136 + wl, 45); g.stroke();
+  g.fillText('N ↑', 12, 24);
+}
+
+function drawAtt(roll, pitch) {
+  const C = colours(), [g, w, h] = fitCanvas($('att')), r = Math.min(w, h) / 2 - 2;
+  g.clearRect(0, 0, w, h);
+  g.save(); g.translate(w / 2, h / 2);
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip();
+  g.rotate(-roll * Math.PI / 180); g.translate(0, pitch * r / 30);
+  g.fillStyle = C.sky; g.fillRect(-2 * r, -3 * r, 4 * r, 3 * r);
+  g.fillStyle = C.ground; g.fillRect(-2 * r, 0, 4 * r, 3 * r);
+  g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-2 * r, 0); g.lineTo(2 * r, 0); g.stroke();
+  g.lineWidth = 1;
+  for (const p of [-20, -10, 10, 20]) { const y = -p * r / 30, l = Math.abs(p) === 10 ? r * .3 : r * .45; g.beginPath(); g.moveTo(-l / 2, y); g.lineTo(l / 2, y); g.stroke(); }
+  g.restore();
+  g.save(); g.translate(w / 2, h / 2);
+  g.strokeStyle = C.red; g.lineWidth = 3.5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-r * .6, 0); g.lineTo(-r * .2, 0); g.lineTo(-r * .1, r * .1); g.moveTo(r * .6, 0); g.lineTo(r * .2, 0); g.lineTo(r * .1, r * .1); g.stroke();
+  g.fillStyle = C.red; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill();
+  g.strokeStyle = C.soft; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
+  g.restore();
+}
+
+function drawAlt(k, fr) {
+  const C = colours(), [g, w, h] = fitCanvas($('alt'));
+  g.clearRect(0, 0, w, h);
+  const T = F.t[F.t.length - 1], top = Math.max(...F.z, ...F.sz) * 1.15 || 1;
+  const X = t => 36 + (w - 46) * t / T, Y = z => h - 18 - (h - 30) * z / top;
+  g.strokeStyle = C.line; g.fillStyle = C.soft; g.font = '12px Literata, Georgia, serif'; g.lineWidth = 1;
+  const st = niceStep(top);
+  for (let v = 0; v <= top; v += st) { g.beginPath(); g.moveTo(36, Y(v)); g.lineTo(w - 8, Y(v)); g.stroke(); g.fillText(`${v} m`, 2, Y(v) + 4); }
+  g.strokeStyle = C.plan; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.beginPath();
+  F.sz.forEach((v, i) => i ? g.lineTo(X(F.t[i]), Y(v)) : g.moveTo(X(F.t[i]), Y(v))); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = C.blue; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= k; i++) i ? g.lineTo(X(F.t[i]), Y(F.z[i])) : g.moveTo(X(F.t[i]), Y(F.z[i])); g.stroke();
+  g.strokeStyle = C.red; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(now), 8); g.lineTo(X(now), h - 18); g.stroke();
+  g.fillStyle = C.red; g.beginPath(); g.arc(X(now), Y(at('z', k, fr)), 4, 0, 7); g.fill();
+}
+
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function render() {
+  const [k, fr] = index(now), T = F.t[F.t.length - 1];
+  drawMap(k, fr); drawAtt(at('roll', k, fr), at('pitch', k, fr)); drawAlt(k, fr);
+  const [m, sub] = modeText(F.modes[F.mode[k]]);
+  $('mode').textContent = m; $('modeSub').textContent = sub;
+  $('height').textContent = `${Math.max(0, at('z', k, fr)).toFixed(1)} m`;
+  $('speed').textContent = `${at('spd', k, fr).toFixed(1)} m/s`;
+  $('battery').textContent = `${Math.round(at('soc', k, fr))}%`;
+  $('wind').textContent = `${at('wind', k, fr).toFixed(1)} m/s`;
+  $('home').textContent = `${Math.hypot(at('x', k, fr), at('y', k, fr)).toFixed(1)} m`;
+  const ok = F.link[k] === 1;
+  $('link').textContent = ok ? 'Connected' : 'Lost'; $('link').className = ok ? '' : 'lost';
+  $('clock').textContent = `${clock(now)} / ${clock(T)}`;
+  if (document.activeElement !== $('seek')) $('seek').value = Math.round(1000 * now / T);
+}
+
+function setSpeed(v) {
+  speed = v;
+  for (const b of $('speeds').children) b.setAttribute('aria-pressed', +b.dataset.v === v);
+}
+function setPlaying(p) { playing = p; $('play').textContent = p ? 'Pause' : 'Play'; }
+
+function choose(i, t) {
+  F = prepare(D.flights[i]);
+  for (const [j, b] of [...$('tabs').children].entries()) b.setAttribute('aria-pressed', j === i);
+  $('about').textContent = F.about;
+  const res = D.results.filter(r => (REQS[F.key] || []).includes(r.id));
+  $('reqs').innerHTML = '';
+  if (!res.length) { const li = document.createElement('li'); li.textContent = 'No requirement of its own. It is the calm-air comparison for FT02.'; $('reqs').append(li); }
+  for (const r of res) {
+    const li = document.createElement('li'); li.className = r.verdict;
+    const b = document.createElement('b'); b.textContent = `${r.id} ${r.verdict}`;
+    li.append(b, ` ${r.requirement}. Measured ${r.measured} ${r.unit}, limit ${r.limit} ${r.unit}.`);
+    if (F.key === 'FT07') li.append(' Worst of the 5 link-loss flights.');
+    $('reqs').append(li);
+  }
+  now = t ?? 0; setSpeed(START_SPEED[F.key] || 4);
+  F.index = i; render();
+}
+
+$('tabs').innerHTML = D.flights.map((f, i) => `<button data-i="${i}">${f.label.replace(/[&<>"']/g, '')}</button>`).join('');
+$('speeds').innerHTML = [1, 4, 16, 64].map(v => `<button data-v="${v}" aria-label="${v} times speed">${v}×</button>`).join('');
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { choose(+b.dataset.i); setPlaying(true); } });
+$('speeds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v); });
+$('play').addEventListener('click', () => { if (!playing && now >= F.t[F.t.length - 1]) now = 0; setPlaying(!playing); });
+$('restart').addEventListener('click', () => { now = 0; setPlaying(true); });
+$('seek').addEventListener('input', e => { now = F.t[F.t.length - 1] * e.target.value / 1000; render(); });
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') { e.preventDefault(); $('play').click(); } });
+
+function tick(ms) {
+  const dt = Math.min(0.1, (ms - (last || ms)) / 1000); last = ms;
+  if (playing && F) {
+    now += dt * speed;
+    const T = F.t[F.t.length - 1];
+    if (now >= T) { now = T; setPlaying(false); }
+  }
+  if (F) render();
+  requestAnimationFrame(tick);
+}
+
+function start(saved) {
+  const i = Number.isInteger(saved.i) ? saved.i : 4;
+  choose(Math.min(i, D.flights.length - 1), saved.t ?? 40);
+  if (saved.speed) setSpeed(saved.speed);
+  setPlaying(saved.playing ?? !reduce);
+  requestAnimationFrame(tick);
+}
+window.claude?.hot?.snapshot?.(() => ({i: F?.index, t: now, speed, playing}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

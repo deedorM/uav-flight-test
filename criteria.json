@@ -1,0 +1,11 @@
+{
+  "_note": "Fixed before any flight. Do not edit after flying: raise a change request instead.",
+  "R1": {"text": "Hold position in a 8 m/s mean wind", "metric": "95th percentile horizontal error", "limit": 0.5, "unit": "m", "sense": "max"},
+  "R2a": {"text": "Roll and pitch respond quickly", "metric": "mean 10-90% rise time, 15 deg step", "limit": 0.30, "unit": "s", "sense": "max"},
+  "R2b": {"text": "Roll and pitch are well damped", "metric": "worst overshoot, 15 deg step", "limit": 15.0, "unit": "%", "sense": "max"},
+  "R3": {"text": "Follow a survey line at 10 m/s in a 8 m/s crosswind", "metric": "95th percentile cross-track error, turns included", "limit": 1.0, "unit": "m", "sense": "max"},
+  "R4": {"text": "Hold height across the speed range", "metric": "largest height error, 0 to 16 m/s", "limit": 1.0, "unit": "m", "sense": "max"},
+  "R5": {"text": "Hover endurance to 20% battery reserve", "metric": "time", "limit": 25.0, "unit": "min", "sense": "min"},
+  "R6a": {"text": "React to loss of the command link", "metric": "worst time to start return", "limit": 3.0, "unit": "s", "sense": "max"},
+  "R6b": {"text": "Land at home after loss of link", "metric": "worst touchdown error", "limit": 1.5, "unit": "m", "sense": "max"}
+}

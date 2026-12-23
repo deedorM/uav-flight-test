@@ -1,0 +1,199 @@
+{
+ "results": [
+  {
+   "id": "R1",
+   "requirement": "Hold position in a mean wind of 8 m/s",
+   "metric": "95th percentile horizontal error",
+   "limit": 0.5,
+   "unit": "m",
+   "measured": 0.13,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R2a",
+   "requirement": "Roll and pitch respond quickly",
+   "metric": "mean 10-90% rise time, 15 deg step",
+   "limit": 0.3,
+   "unit": "s",
+   "measured": 0.15,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R2b",
+   "requirement": "Roll and pitch are well damped",
+   "metric": "worst overshoot, 15 deg step",
+   "limit": 15.0,
+   "unit": "%",
+   "measured": 9.93,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R3",
+   "requirement": "Follow a survey line at 10 m/s in a 8 m/s crosswind",
+   "metric": "95th percentile cross-track error, turns included",
+   "limit": 1.0,
+   "unit": "m",
+   "measured": 0.22,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R4",
+   "requirement": "Hold height across the speed range",
+   "metric": "largest height error, 0 to 16 m/s",
+   "limit": 1.0,
+   "unit": "m",
+   "measured": 0.15,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R5",
+   "requirement": "Hover endurance to 20% battery reserve",
+   "metric": "time",
+   "limit": 25.0,
+   "unit": "min",
+   "measured": 35.72,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R6a",
+   "requirement": "React to loss of the command link",
+   "metric": "worst time to start return",
+   "limit": 3.0,
+   "unit": "s",
+   "measured": 2.44,
+   "verdict": "PASS"
+  },
+  {
+   "id": "R6b",
+   "requirement": "Land at home after loss of link",
+   "metric": "worst touchdown error",
+   "limit": 1.5,
+   "unit": "m",
+   "measured": 0.33,
+   "verdict": "PASS"
+  }
+ ],
+ "extra": {
+  "hover_3": {
+   "p95_m": 0.07629678870942581,
+   "max_m": 0.13709121051329295,
+   "p95_true_m": 0.3851882656571978
+  },
+  "hover_8": {
+   "p95_m": 0.12889433594709343,
+   "max_m": 0.2340939982143925,
+   "p95_true_m": 0.30704454028987044
+  },
+  "steps": {
+   "n": 40,
+   "rise_sd_s": 0.002665933621352054,
+   "overshoot_mean_pct": 8.595617212227873
+  },
+  "best_endurance_speed": 10.0,
+  "best_range_speed": 14.0,
+  "survey": {
+   "max_m": 0.8800000000000026,
+   "mean_signed_m": 0.01060757291945413
+  },
+  "endurance": {
+   "mean_w": 303.48378100473036,
+   "end_volts": 20.923000000000002,
+   "used_ah": 8.004
+  },
+  "linkloss": {
+   "react_s": [
+    2.44,
+    2.28,
+    2.28,
+    2.2,
+    2.32
+   ],
+   "touchdown_m": [
+    0.04,
+    0.25,
+    0.3,
+    0.33,
+    0.16
+   ]
+  }
+ },
+ "quality": [
+  {
+   "flight": "FT01_hover",
+   "rows": 10447,
+   "minutes": 3.5,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT02_hover",
+   "rows": 10447,
+   "minutes": 3.5,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT03_steps",
+   "rows": 20097,
+   "minutes": 6.7,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT04_speeds",
+   "rows": 32431,
+   "minutes": 10.8,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT05_survey",
+   "rows": 11027,
+   "minutes": 3.7,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT06_endurance",
+   "rows": 107147,
+   "minutes": 35.7,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT07_linkloss_1",
+   "rows": 7074,
+   "minutes": 2.4,
+   "worst_gap_s": 0.03,
+   "missing": 0
+  },
+  {
+   "flight": "FT07_linkloss_2",
+   "rows": 7086,
+   "minutes": 2.4,
+   "worst_gap_s": 0.02,
+   "missing": 0
+  },
+  {
+   "flight": "FT07_linkloss_3",
+   "rows": 7069,
+   "minutes": 2.4,
+   "worst_gap_s": 0.03,
+   "missing": 0
+  },
+  {
+   "flight": "FT07_linkloss_4",
+   "rows": 7076,
+   "minutes": 2.4,
+   "worst_gap_s": 0.03,
+   "missing": 0
+  },
+  {
+   "flight": "FT07_linkloss_5",
+   "rows": 7091,
+   "minutes": 2.4,
+   "worst_gap_s": 0.03,
+   "missing": 0
+  }
+ ]
+}
